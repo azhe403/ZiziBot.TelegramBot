@@ -10,7 +10,7 @@ The router implementation is in [BotUpdateHandler](../../ZiziBot.TelegramBot.Fra
 
 Method selection happens in [GetMethod(Message)](../../ZiziBot.TelegramBot.Framework/Handlers/BotUpdateHandler.cs#L425-L477) in this order:
 
-1. **Slash command** via `[Command("...")]` (supports `/command@botname`). See [CommandAttribute](../../ZiziBot.TelegramBot.Framework/Attributes/CommandAttribute.cs#L5-L10).
+1. **Slash command** via `[Command("...")]` (requires the leading slash; `/command@botname` matches only when `botname` is this bot). See [CommandAttribute](../../ZiziBot.TelegramBot.Framework/Attributes/CommandAttribute.cs#L5-L10).
 2. **Text command** via `[TextCommand("...")]` with `ComparisonMode` options (`Match`, `Contains`, `CommandLike`). See [TextCommandAttribute](../../ZiziBot.TelegramBot.Framework/Attributes/TextCommandAttribute.cs#L6-L12).
 3. **Typed message handler** via `[TypedCommand(MessageType.X)]`. See [TypedCommandAttribute](../../ZiziBot.TelegramBot.Framework/Attributes/TypedCommandAttribute.cs#L6-L11).
 4. **Fallback** via `[DefaultCommand]`. See [DefaultCommandAttribute](../../ZiziBot.TelegramBot.Framework/Attributes/DefaultCommandAttribute.cs#L5-L8).

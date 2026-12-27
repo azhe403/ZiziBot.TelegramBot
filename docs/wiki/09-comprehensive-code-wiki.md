@@ -295,7 +295,7 @@ Behavior:
 
 - `[Command("start")]`
   - Matches slash-command style input such as `/start`.
-  - Supports `/command@botname` and stores the trailing text in `BotCommandInfo.Params`.
+  - Requires the leading slash; `/command@botname` matches only this bot. Stores the trailing text in `BotCommandInfo.Params`.
 - `[TextCommand("ping")]`
   - Matches message text according to `ComparisonMode`.
   - The current router implementation actively uses `Match`, `Contains`, and `CommandLike`.

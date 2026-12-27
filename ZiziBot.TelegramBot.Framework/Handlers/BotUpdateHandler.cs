@@ -26,6 +26,7 @@ public class BotUpdateHandler(
 )
 {
     private static readonly ConcurrentDictionary<string, DateTime> LastTrackedTimes = new();
+    private static readonly ConcurrentDictionary<long, string> BotUsernames = new();
 
     private IEnumerable<Type> BotCommands => commandCollection.CommandTypes;
     private IReadOnlyList<MethodInfo> BotMethods => commandCollection.Methods.Count != 0 ? commandCollection.Methods : GetMethods();
@@ -151,7 +152,7 @@ public class BotUpdateHandler(
 
         var message = commandContext.Update.Message ?? commandContext.Update.EditedMessage;
         logger.LogTrace("Session: {SessionId} - Finding command for message: {MessageText}", commandContext.SessionId, message?.Text);
-        var method = GetMethod(message!);
+        var method = GetMethod(message!, await GetAddressedBotUsername(message!.Text));
 
         if (method == null)
         {
@@ -164,6 +165,26 @@ public class BotUpdateHandler(
 
         method.Update = commandContext.Update;
         return await InvokeMethod(method);
+    }
+
+    /// <summary>
+    /// Returns this bot's username, only when the message is written as /command@botname.
+    /// </summary>
+    private async Task<string?> GetAddressedBotUsername(string? text)
+    {
+        var firstToken = text?.Split(' ', 2)[0];
+
+        if (firstToken == null || !firstToken.StartsWith('/') || !firstToken.Contains('@'))
+            return null;
+
+        var botClient = commandContext.BotClient!;
+
+        if (BotUsernames.TryGetValue(botClient.BotId, out var username))
+            return username;
+
+        var me = await botClient.GetMe();
+
+        return BotUsernames[botClient.BotId] = me.Username ?? string.Empty;
     }
 
     #endregion
@@ -436,9 +457,9 @@ public class BotUpdateHandler(
 
     /// <summary>
     /// Finds a handler method for a message based on command attributes and extracts parameters text.
-    /// Supports /command@botname format and stores the remaining text in <see cref="BotCommandInfo.Params"/>.
+    /// Commands require a leading slash. /command@botname matches only when botname is this bot. Stores the remaining text in <see cref="BotCommandInfo.Params"/>.
     /// </summary>
-    private BotCommandInfo? GetMethod(Message message)
+    private BotCommandInfo? GetMethod(Message message, string? botUsername)
     {
         static (string FirstToken, string Remainder) SplitFirst(string? text)
         {
@@ -452,11 +473,19 @@ public class BotUpdateHandler(
         }
 
         var (firstToken, remainder) = SplitFirst(message.Text);
-        var firstNoSlash = firstToken.StartsWith('/') ? firstToken[1..] : firstToken;
-        var commandToken = firstNoSlash.Split('@', 2, StringSplitOptions.TrimEntries)[0];
+        MethodInfo? method = null;
 
-        var method = BotMethods.FirstOrDefault(x => x.GetCustomAttributes<CommandAttribute>().Any(a =>
-            commandToken.Equals(a.Path, StringComparison.OrdinalIgnoreCase)));
+        if (firstToken.StartsWith('/'))
+        {
+            var commandParts = firstToken[1..].Split('@', 2);
+            var isForThisBot = commandParts.Length == 1 || commandParts[1].Equals(botUsername, StringComparison.OrdinalIgnoreCase);
+
+            if (isForThisBot)
+            {
+                method = BotMethods.FirstOrDefault(x => x.GetCustomAttributes<CommandAttribute>().Any(a =>
+                    commandParts[0].Equals(a.Path, StringComparison.OrdinalIgnoreCase)));
+            }
+        }
 
         if (method == null)
         {
