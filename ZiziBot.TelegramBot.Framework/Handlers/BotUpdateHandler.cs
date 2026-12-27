@@ -60,8 +60,9 @@ public class BotUpdateHandler(
         }
         catch (Exception e)
         {
+            // Not rethrown: a failed webhook request makes Telegram deliver the same update again
             logger.LogError(e, "Session: {SessionId} - Error handling update.", commandContext.SessionId);
-            throw;
+            return null;
         }
     }
 
